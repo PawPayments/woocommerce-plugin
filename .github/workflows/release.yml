@@ -15,6 +15,10 @@ jobs:
       - name: Create zip
         run: zip -r "pawpayments-for-woocommerce-${GITHUB_REF_NAME}.zip" pawpayments-for-woocommerce/ README.md
 
-      - run: gh release create "$GITHUB_REF_NAME" "pawpayments-for-woocommerce-${GITHUB_REF_NAME}.zip" --generate-notes
+      # The release text is the version's notes in the changelog (release-notes-sync.yml keeps them in step).
+      - name: Release notes
+        run: sh .github/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+
+      - run: gh release create "$GITHUB_REF_NAME" "pawpayments-for-woocommerce-${GITHUB_REF_NAME}.zip" --title "$GITHUB_REF_NAME" --notes-file release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}

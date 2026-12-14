@@ -36,18 +36,19 @@ Note: This plugin does not support permanent deposit addresses. For topup/wallet
 == Changelog ==
 
 = 2.1.1 =
-* Works with the Checkout block, the default checkout of new stores since WooCommerce 8.3 (the method was not offered there before)
-* An order is completed only by a signed webhook for its own PawPayments invoice and payment method, and only when that invoice was issued for the order total in the order's currency; money on any other invoice becomes an order note
-* An invoice that expires after a partial payment keeps the order open with a note to apply the funds by hand, instead of cancelling it
-* The gateway is hidden, and refuses to pay, when the store or order currency is not supported; a total is never re-labelled as USD
-* A repeated webhook adds no second note
-* Bundled PawPayments PHP SDK 2.1.1 (empty keys and malformed signatures refused)
+* Works with the Checkout block, the default checkout of new stores.
+* An order is completed only by a payment for its own PawPayments invoice, in the order's currency and for its total.
+* An invoice that expires after a partial payment keeps the order open with a note, instead of cancelling it.
+* The gateway is hidden when the store currency is not supported.
+
+= 2.0.3 =
+* An underpaid invoice stays open, so the customer can pay the rest.
 
 = 2.0.1 =
-* Updated bundled PawPayments PHP SDK (full API surface, payout `fee_bearer`)
+* Bundled PHP SDK 2.0.1.
+
+= 2.0.0-p1 =
+* Bundled PHP SDK 2.0.0-p1.
 
 = 2.0.0 =
-* Complete rewrite for PawPayments API v2
-* Uses shared PHP SDK
-* Guard against permanent address webhooks
-* HPOS compatibility
+* Rewrite for PawPayments API v2 on the shared PHP SDK, with HPOS support.
