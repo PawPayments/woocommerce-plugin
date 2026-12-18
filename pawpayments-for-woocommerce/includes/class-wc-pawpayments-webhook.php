@@ -17,7 +17,7 @@ class WC_PawPayments_Webhook
         [$payload, $httpCode, $body] = self::verify(
             (string) $gateway->get_option('api_key'),
             (string) file_get_contents('php://input'),
-            (string) ($_SERVER['HTTP_X_PAW_SIGNATURE'] ?? '')
+            \PawPayments\Sdk\Webhook::requestSignature()
         );
         if ($payload === null) {
             self::respond($httpCode, $body);
@@ -53,30 +53,22 @@ class WC_PawPayments_Webhook
 
     /**
      * [$payload, 0, ''] for a signed webhook to act on, else [null, $code,
-     * $body] to answer with: 503 while the API key is empty (an empty HMAC key
-     * makes any signature computable), 400/401 for anything that is not a
-     * PawPayments webhook, 200 with no action for permanent-address deposits.
+     * $body] to answer with: what Webhook::verifyInvoiceRequest() refuses (503
+     * while the API key is empty, 400 for an empty body or a signed one that is
+     * not a JSON object, 401 for a missing or wrong signature), 200 with no
+     * action for permanent-address deposits.
      *
      * @return array{0: ?array, 1: int, 2: string}
      */
     public static function verify(string $apiKey, string $rawBody, string $signature): array
     {
-        if ($apiKey === '') {
-            return [null, 503, 'Gateway not configured'];
-        }
-        if ($rawBody === '') {
-            return [null, 400, 'Empty body'];
-        }
-        if (!\PawPayments\Sdk\Webhook::verifyRawBody($rawBody, $signature, $apiKey)) {
-            return [null, 401, 'Invalid signature'];
+        try {
+            $payload = \PawPayments\Sdk\Webhook::verifyInvoiceRequest($rawBody, $signature, $apiKey);
+        } catch (\PawPayments\Sdk\Exception\WebhookVerificationException $e) {
+            return [null, $e->getHttpStatus(), $e->getMessage()];
         }
 
-        $payload = \PawPayments\Sdk\Webhook::parsePayload($rawBody);
-        if (!empty($payload['permanent_address_id'])) {
-            return [null, 200, ''];
-        }
-
-        return [$payload, 0, ''];
+        return $payload === null ? [null, 200, ''] : [$payload, 0, ''];
     }
 
     /**
@@ -111,7 +103,7 @@ class WC_PawPayments_Webhook
             // Money sent to an older invoice of this order, or to its PawPayments
             // invoice after the customer switched to another payment method, must
             // stay visible to the merchant.
-            if (in_array($status, ['success', 'paid_over', 'partially_paid'], true)) {
+            if ($status === 'partially_paid' || in_array($status, \PawPayments\Sdk\Webhook::PAID_STATUSES, true)) {
                 $action['notes'][] = sprintf(
                     'PawPayments: %s, %s %s received on invoice %s, which is not this order\'s current PawPayments invoice (payment method: %s); order not changed',
                     $status,
@@ -124,33 +116,33 @@ class WC_PawPayments_Webhook
             return $action;
         }
 
-        switch ($status) {
-            case 'success':
-            case 'paid_over':
-                // A repeat of the webhook that completed the order (a retry, a
-                // resend from the dashboard) changes nothing and adds no note.
-                if ($order->is_paid() && (string) $order->get_transaction_id() === $pawOrderId) {
-                    return ['log' => ['info', "Order #{$orderId} already paid via PawPayments ({$pawOrderId})"]] + $none;
-                }
-                if (!\PawPayments\Sdk\Webhook::coversAmount($payload, (string) $order->get_currency(), $order->get_total())) {
-                    return [
-                        'notes' => [sprintf(
-                            'PawPayments: %s %s received does not cover the order total %s %s (order %s); not marked as paid',
-                            $payload['fiat_amount'] ?? '?',
-                            $payload['fiat_currency'] ?? '?',
-                            $order->get_total(),
-                            $order->get_currency(),
-                            $pawOrderId
-                        )],
-                        'log' => ['warning', "Order #{$orderId} PawPayments amount/currency mismatch ({$pawOrderId})"],
-                    ] + $none;
-                }
+        if (in_array($status, \PawPayments\Sdk\Webhook::PAID_STATUSES, true)) {
+            // A repeat of the webhook that completed the order (a retry, a
+            // resend from the dashboard) changes nothing and adds no note.
+            if ($order->is_paid() && (string) $order->get_transaction_id() === $pawOrderId) {
+                return ['log' => ['info', "Order #{$orderId} already paid via PawPayments ({$pawOrderId})"]] + $none;
+            }
+            if (!\PawPayments\Sdk\Webhook::coversAmount($payload, (string) $order->get_currency(), $order->get_total())) {
                 return [
-                    'complete' => true,
-                    'notes' => [sprintf('PawPayments: Paid %s %s (order %s)', $amount, $asset, $pawOrderId)],
-                    'log' => ['info', "Order #{$orderId} paid via PawPayments ({$pawOrderId})"],
+                    'notes' => [sprintf(
+                        'PawPayments: %s %s received does not cover the order total %s %s (order %s); not marked as paid',
+                        $payload['fiat_amount'] ?? '?',
+                        $payload['fiat_currency'] ?? '?',
+                        $order->get_total(),
+                        $order->get_currency(),
+                        $pawOrderId
+                    )],
+                    'log' => ['warning', "Order #{$orderId} PawPayments amount/currency mismatch ({$pawOrderId})"],
                 ] + $none;
+            }
+            return [
+                'complete' => true,
+                'notes' => [sprintf('PawPayments: Paid %s %s (order %s)', $amount, $asset, $pawOrderId)],
+                'log' => ['info', "Order #{$orderId} paid via PawPayments ({$pawOrderId})"],
+            ] + $none;
+        }
 
+        switch ($status) {
             case 'partially_paid':
                 return [
                     'notes' => [sprintf('PawPayments: Partial payment %s %s (order %s)', $amount, $asset, $pawOrderId)],
@@ -164,7 +156,7 @@ class WC_PawPayments_Webhook
                 // customer balance to put it on, so the order is left open with a
                 // note for the merchant to settle by hand, never cancelled (which
                 // would restock it and bury the payment among cancelled orders).
-                if ($status === 'cancelled' && (float) ($payload['fiat_amount'] ?? 0) > 0) {
+                if (\PawPayments\Sdk\Webhook::keptPartialAmount($payload) !== null) {
                     return [
                         'notes' => [sprintf(
                             'PawPayments: invoice %s expired after a partial payment of %s %s. Funds credited, needs to be applied for the customer manually (e.g. refund it, or complete the order once the rest is paid); order not cancelled',

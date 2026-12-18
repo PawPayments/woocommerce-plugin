@@ -4,12 +4,6 @@ if (!defined('ABSPATH')) exit;
 
 class WC_Gateway_PawPayments extends WC_Payment_Gateway
 {
-    const SUPPORTED_FIATS = [
-        'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'JPY', 'NZD', 'SGD', 'HKD',
-        'NGN', 'KRW', 'ILS', 'RON', 'ARS', 'INR', 'IDR', 'MXN', 'MYR', 'TRY',
-        'PLN', 'BRL', 'THB',
-    ];
-
     public function __construct()
     {
         $this->id = 'pawpayments';
@@ -61,7 +55,7 @@ class WC_Gateway_PawPayments extends WC_Payment_Gateway
                 'title' => __('API Base URL', 'pawpayments'),
                 'type' => 'text',
                 'description' => __('PawPayments API base URL', 'pawpayments'),
-                'default' => 'https://api.pawpayments.com',
+                'default' => \PawPayments\Sdk\PawPaymentsClient::DEFAULT_BASE_URL,
             ],
             'debug_log' => [
                 'title' => __('Debug Log', 'pawpayments'),
@@ -95,7 +89,7 @@ class WC_Gateway_PawPayments extends WC_Payment_Gateway
 
     private static function supports_currency(string $currency): bool
     {
-        return in_array(strtoupper($currency), self::SUPPORTED_FIATS, true);
+        return \PawPayments\Sdk\Invoice::supportsFiat($currency);
     }
 
     public function process_payment($order_id)
@@ -107,7 +101,7 @@ class WC_Gateway_PawPayments extends WC_Payment_Gateway
         }
 
         $apiKey = $this->get_option('api_key');
-        $baseUrl = $this->get_option('api_base_url') ?: 'https://api.pawpayments.com';
+        $baseUrl = (string) $this->get_option('api_base_url'); // empty: the SDK's default
 
         $client = new \PawPayments\Sdk\PawPaymentsClient($apiKey, $baseUrl);
 

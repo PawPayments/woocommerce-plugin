@@ -3,7 +3,7 @@
  * Plugin Name: PawPayments for WooCommerce
  * Plugin URI: https://pawpayments.com
  * Description: Accept cryptocurrency payments via PawPayments
- * Version: 2.1.1
+ * Version: 2.2.0
  * Author: PawPayments
  * Author URI: https://pawpayments.com
  * License: MIT
@@ -18,14 +18,12 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('PAWPAYMENTS_VERSION', '2.1.1');
+// The plugin's version is its header's "Version" above, the one WordPress shows.
+define('PAWPAYMENTS_VERSION', get_file_data(__FILE__, ['Version' => 'Version'])['Version']);
 define('PAWPAYMENTS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PAWPAYMENTS_PLUGIN_URL', plugin_dir_url(__FILE__));
 
-require_once PAWPAYMENTS_PLUGIN_DIR . 'vendor/pawpayments/sdk/src/Exception/PawPaymentsApiException.php';
-require_once PAWPAYMENTS_PLUGIN_DIR . 'vendor/pawpayments/sdk/src/Version.php';
-require_once PAWPAYMENTS_PLUGIN_DIR . 'vendor/pawpayments/sdk/src/PawPaymentsClient.php';
-require_once PAWPAYMENTS_PLUGIN_DIR . 'vendor/pawpayments/sdk/src/Webhook.php';
+require_once PAWPAYMENTS_PLUGIN_DIR . 'vendor/pawpayments/sdk/src/autoload.php';
 
 add_action('plugins_loaded', 'pawpayments_init', 11);
 

@@ -192,10 +192,7 @@ class FakeOrder
 }
 
 $plugin = dirname(__DIR__) . '/pawpayments-for-woocommerce';
-require_once $plugin . '/vendor/pawpayments/sdk/src/Exception/PawPaymentsApiException.php';
-require_once $plugin . '/vendor/pawpayments/sdk/src/Version.php';
-require_once $plugin . '/vendor/pawpayments/sdk/src/PawPaymentsClient.php';
-require_once $plugin . '/vendor/pawpayments/sdk/src/Webhook.php';
+require_once $plugin . '/vendor/pawpayments/sdk/src/autoload.php';
 require_once $plugin . '/includes/class-wc-gateway-pawpayments.php';
 require_once $plugin . '/includes/class-wc-pawpayments-webhook.php';
 require_once __DIR__ . '/stubs/blocks.php';

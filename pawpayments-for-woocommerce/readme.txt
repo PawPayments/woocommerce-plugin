@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 11.2
-Stable tag: 2.1.1
+Stable tag: 2.2.0
 License: MIT
 
 Accept cryptocurrency payments in your WooCommerce store via PawPayments.
@@ -19,7 +19,7 @@ Features:
 * Easy setup — just add your API key
 * Customer chooses cryptocurrency on the PawPayments paywall
 * Automatic order status updates via webhooks
-* Support for 23 fiat currencies (USD, EUR, GBP, CAD, AUD, CHF, JPY, NZD, SGD, HKD, NGN, KRW, ILS, RON, ARS, INR, IDR, MXN, MYR, TRY, PLN, BRL, THB) — the gateway is hidden for any other shop currency
+* Prices in your store currency when PawPayments supports it (USD, EUR, GBP and the other fiat currencies listed at https://docs.pawpayments.com/overview) — the gateway is hidden for any other shop currency
 * Works with the Checkout block (default since WooCommerce 8.3) and the classic checkout
 * Idempotent webhook processing
 
@@ -34,6 +34,10 @@ Features:
 Note: This plugin does not support permanent deposit addresses. For topup/wallet functionality, integrate directly with the PawPayments API.
 
 == Changelog ==
+
+= 2.2.0 =
+* A signed notification whose body is not a JSON object is answered 400; it was an error 500, which the sender retried.
+* Bundled PHP SDK 2.2.0.
 
 = 2.1.1 =
 * Works with the Checkout block, the default checkout of new stores.

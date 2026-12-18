@@ -23,7 +23,7 @@ order is updated automatically once the on-chain payment confirms.
 - Webhooks verified via `X-Paw-Signature` (HMAC-SHA256 of the raw body); requests without a valid header are rejected with HTTP 401.
 - Idempotent: a repeat of the webhook that completed the order changes nothing
   and adds no second note.
-- Webhooks with `permanent_address_id` are silently acknowledged (200 OK).
+- Signed webhooks with `permanent_address_id` are silently acknowledged (200 OK).
 - Currency / network selection happens on the PawPayments paywall — the
   plugin does not need to know about supported assets.
 
@@ -59,6 +59,10 @@ cd plugins/woocommerce
 zip -r pawpayments-for-woocommerce.zip pawpayments-for-woocommerce \
     -x "*/node_modules/*" "*/.git/*" "*/.DS_Store"
 ```
+
+A clone of the GitHub repository already holds the bundled PHP SDK in
+`pawpayments-for-woocommerce/vendor/`; in the PawPayments plugins monorepo, copy
+it in first with `ci/vendor-sdk.sh woocommerce` from the repository root.
 
 The archive must contain a single top-level folder
 `pawpayments-for-woocommerce/` with `pawpayments-for-woocommerce.php` inside.
